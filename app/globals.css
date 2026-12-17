@@ -1,0 +1,188 @@
+:root {
+  --bg: #fffffe;
+  --main: #00bec1;
+  --main-dark: #008f91;
+  --main-light: #e3f8f8;
+  --ink: #0f1a1a;
+  --sub: #bebec5;
+  --muted: #5f6668;
+  --alert: #e5484d;
+  --alert-light: #fdecec;
+  --radius: 10px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-text-size-adjust: 100%;
+}
+
+a { color: var(--main-dark); }
+
+h1 { font-size: 1.35rem; margin: 0 0 12px; }
+h2 { font-size: 1.1rem; margin: 24px 0 10px; }
+h3 { font-size: 1rem; margin: 16px 0 8px; }
+
+/* ---------- レイアウト ---------- */
+.header {
+  background: var(--ink);
+  color: #fff;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.header .brand { font-weight: 700; color: #fff; text-decoration: none; font-size: 1.05rem; }
+.header .brand span { color: var(--main); }
+.header .who { margin-left: auto; font-size: 0.85rem; display: flex; align-items: center; gap: 10px; }
+.header .who .role { color: var(--sub); }
+.header button {
+  background: transparent; color: #fff; border: 1px solid var(--sub); border-radius: 6px;
+  padding: 4px 10px; font-size: 0.85rem; cursor: pointer; min-height: 32px;
+}
+.nav {
+  display: flex; gap: 4px; overflow-x: auto; padding: 8px 12px;
+  border-bottom: 1px solid var(--sub); background: #fff; -webkit-overflow-scrolling: touch;
+}
+.nav a {
+  white-space: nowrap; text-decoration: none; color: var(--ink); padding: 8px 12px;
+  border-radius: 999px; font-size: 0.9rem;
+}
+.nav a.active { background: var(--main); color: #fff; }
+
+.container { max-width: 720px; margin: 0 auto; padding: 16px; }
+.container.wide { max-width: 1200px; }
+
+/* ---------- 部品 ---------- */
+.card {
+  background: #fff; border: 1px solid var(--sub); border-radius: var(--radius);
+  padding: 16px; margin-bottom: 16px;
+}
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.stat { border: 1px solid var(--sub); border-radius: var(--radius); padding: 10px 12px; background: #fff; }
+.stat .label { font-size: 0.8rem; color: var(--muted); }
+.stat .value { font-size: 1.25rem; font-weight: 700; }
+.stat .sub { font-size: 0.8rem; color: var(--muted); }
+
+.muted { color: var(--muted); font-size: 0.9rem; }
+.small { font-size: 0.85rem; }
+
+.btn, button.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 8px 18px; border-radius: var(--radius); border: 1px solid var(--main);
+  background: var(--main); color: #fff; font-size: 1rem; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.btn:hover { background: var(--main-dark); border-color: var(--main-dark); }
+.btn.secondary { background: #fff; color: var(--main-dark); }
+.btn.secondary:hover { background: var(--main-light); }
+.btn.danger { background: #fff; color: var(--alert); border-color: var(--alert); }
+.btn.small { min-height: 34px; padding: 4px 12px; font-size: 0.85rem; }
+.btn.block { width: 100%; }
+
+label { display: block; font-weight: 600; margin-bottom: 4px; }
+.field { margin-bottom: 16px; }
+.hint { font-size: 0.85rem; color: var(--muted); font-weight: 400; }
+
+input[type="text"], input[type="password"], input[type="number"], input[type="date"],
+input[inputmode], select, textarea {
+  width: 100%; min-height: 44px; padding: 8px 12px; font-size: 16px; color: var(--ink);
+  border: 1px solid var(--sub); border-radius: var(--radius); background: #fff;
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--main); outline-offset: 0; border-color: var(--main); }
+input.compact, select.compact { min-height: 36px; padding: 4px 8px; }
+
+.with-unit { display: flex; align-items: center; gap: 8px; }
+.with-unit span { white-space: nowrap; color: var(--muted); }
+
+/* 選択式（ラジオ・チェックボックス）をボタン風に */
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choice { position: relative; }
+.choice input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.choice span {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 52px;
+  padding: 6px 14px; border: 1px solid var(--sub); border-radius: var(--radius); background: #fff; font-weight: 600;
+}
+.choice input:checked + span { background: var(--main); border-color: var(--main); color: #fff; }
+.choice input:focus-visible + span { outline: 2px solid var(--ink); }
+
+.flash { padding: 10px 14px; border-radius: var(--radius); margin-bottom: 16px; font-weight: 600; }
+.flash.ok { background: var(--main-light); color: var(--main-dark); border: 1px solid var(--main); }
+.flash.ng { background: var(--alert-light); color: var(--alert); border: 1px solid var(--alert); }
+
+.notice {
+  background: #fff8e6; border: 1px solid #f0c36d; color: #6b4e00; border-radius: var(--radius);
+  padding: 10px 14px; font-size: 0.9rem; margin-bottom: 16px;
+}
+
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+.badge.ok { background: var(--main-light); color: var(--main-dark); }
+.badge.ng { background: #f0f0f3; color: var(--muted); }
+.badge.alert { background: var(--alert-light); color: var(--alert); }
+
+/* ---------- 表 ---------- */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--sub); border-radius: var(--radius); }
+table { border-collapse: collapse; width: 100%; background: #fff; font-size: 0.92rem; }
+th, td { padding: 8px 10px; border-bottom: 1px solid #e6e6ea; text-align: left; vertical-align: middle; white-space: nowrap; }
+th { background: #f6f6f8; font-weight: 600; font-size: 0.85rem; position: sticky; top: 0; }
+tr:last-child td { border-bottom: none; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.me td { background: var(--main-light); font-weight: 700; }
+tr.alert td { background: var(--alert-light); }
+td.wrap { white-space: normal; }
+
+/* ---------- タブ ---------- */
+.tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 2px solid var(--sub); margin-bottom: 16px; }
+.tabs a {
+  padding: 8px 14px; text-decoration: none; color: var(--muted); white-space: nowrap; font-weight: 600;
+  border-bottom: 3px solid transparent; margin-bottom: -2px;
+}
+.tabs a.active { color: var(--ink); border-bottom-color: var(--main); }
+
+/* ---------- 可動域の比較 ---------- */
+.cmp { display: inline-block; font-size: 0.8rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
+.cmp.up { background: var(--main-light); color: var(--main-dark); }
+.cmp.same { background: #f0f0f3; color: var(--muted); }
+.cmp.down { background: var(--alert-light); color: var(--alert); }
+
+.howto { font-size: 0.85rem; color: var(--muted); margin: 2px 0 8px; }
+.mob-item { padding: 12px 0; border-bottom: 1px solid #ececf0; }
+.mob-item:last-child { border-bottom: none; }
+
+.menu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.menu-grid a {
+  display: flex; align-items: center; justify-content: center; text-align: center; min-height: 64px;
+  border: 1px solid var(--sub); border-radius: var(--radius); text-decoration: none; color: var(--ink);
+  font-weight: 700; background: #fff; padding: 8px;
+}
+.menu-grid a:hover { border-color: var(--main); background: var(--main-light); }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 16px; }
+.toolbar .field { margin-bottom: 0; min-width: 160px; flex: 1; }
+
+.rank-me {
+  background: var(--main); color: #fff; border-radius: var(--radius); padding: 12px 16px;
+  font-size: 1.1rem; font-weight: 700; margin-bottom: 12px;
+}
+
+.chart { width: 100%; max-width: 640px; height: auto; display: block; }
+
+.login-box { max-width: 420px; margin: 32px auto; }
+.login-title { text-align: center; margin: 8px 0 20px; }
+.login-title .logo { font-size: 1.6rem; font-weight: 800; }
+.login-title .logo span { color: var(--main); }
+
+@media (min-width: 900px) {
+  .container.wide { padding: 24px; }
+  table { font-size: 0.95rem; }
+}
+
+/* 可動域の比較表はスマホ幅に収める */
+.cmp-table th, .cmp-table td { padding: 8px 6px; text-align: center; }
+.cmp-table th:first-child, .cmp-table td:first-child { text-align: left; min-width: 8.5em; white-space: normal; }
