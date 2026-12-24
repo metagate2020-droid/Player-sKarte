@@ -7,8 +7,10 @@ const LINKS = [
   { href: "/condition", label: "体調入力" },
   { href: "/meal", label: "食事入力" },
   { href: "/mobility", label: "可動域チェック" },
+  { href: "/physical", label: "フィジカル入力" },
+  { href: "/rapsodo", label: "ラプソード入力" },
   { href: "/records", label: "自分の記録" },
-  { href: "/ranking", label: "ランキング" },
+  { href: "/best", label: "自己ベスト" },
 ];
 
 export default async function PlayerLayout({ children }: { children: React.ReactNode }) {

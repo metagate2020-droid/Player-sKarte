@@ -15,7 +15,7 @@ export default async function StaffHome({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <h1>選手一覧</h1>
+      <h1>利用者一覧</h1>
       <div className="grid" style={{ marginBottom: 16 }}>
         <div className="stat">
           <div className="label">今日（{fullDate(today)}）の体調入力</div>
@@ -40,7 +40,7 @@ export default async function StaffHome({ searchParams }: { searchParams: Promis
       <form method="get" className="toolbar">
         <div className="field">
           <label htmlFor="q">名前で絞り込み</label>
-          <input id="q" name="q" type="text" defaultValue={q} placeholder="例：山田" />
+          <input id="q" name="q" type="text" defaultValue={q} placeholder="例：タロウ" />
         </div>
         <button type="submit" className="btn">
           絞り込む
@@ -53,7 +53,7 @@ export default async function StaffHome({ searchParams }: { searchParams: Promis
       </form>
 
       {rows.length === 0 ? (
-        <p className="muted">該当する選手がいません</p>
+        <p className="muted">該当する利用者がいません</p>
       ) : (
         <div className="table-wrap">
           <table>

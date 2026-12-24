@@ -1,4 +1,4 @@
-import { isValidDate } from "./date";
+import { isValidDate, todayJst } from "./date";
 
 /** 入力ミスの時に画面へ表示するエラー */
 export class InputError extends Error {}
@@ -11,6 +11,7 @@ export function str(fd: FormData, name: string): string {
 export function dateField(fd: FormData, name = "date"): string {
   const v = str(fd, name);
   if (!isValidDate(v)) throw new InputError("日付を正しく入力してください");
+  if (v > todayJst()) throw new InputError("未来の日付は入力できません");
   return v;
 }
 

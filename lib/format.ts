@@ -1,7 +1,7 @@
-/** 数値を見やすく表示する（小数は最大2桁） */
+/** 数値を見やすく表示する（小数は最大3桁） */
 export function fmt(n: number | null | undefined): string {
   if (n === null || n === undefined || Number.isNaN(n)) return "-";
-  return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
+  return Number.isInteger(n) ? String(n) : String(Math.round(n * 1000) / 1000);
 }
 
 export function withUnit(n: number | null | undefined, unit: string): string {

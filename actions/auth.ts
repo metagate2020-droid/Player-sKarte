@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { q } from "@/lib/db";
-import { homePathFor } from "@/lib/auth";
+import { CAN_LOGIN_SQL, homePathFor } from "@/lib/auth";
 import { checkSharedPassword, encodeSession, SESSION_COOKIE, SESSION_MAX_AGE, type Role } from "@/lib/session";
 import { errorText } from "@/lib/form";
 
@@ -18,7 +18,7 @@ export async function login(formData: FormData) {
         dest = `/login?error=${encodeURIComponent("合言葉が違います")}&u=${userId}`;
       } else {
         const rows = await q<{ id: number; role: Role }>(
-          "SELECT id, role FROM users WHERE id = $1 AND is_active = TRUE",
+          `SELECT id, role FROM users WHERE id = $1 AND ${CAN_LOGIN_SQL}`,
           [userId],
         );
         const user = rows[0];

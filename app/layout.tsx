@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "プレイヤーカルテ",
-  description: "選手の状態をひと目で分かるようにするカルテアプリ",
+  description: "野球選手が自分の状態と成長をひと目で分かるようにするカルテアプリ",
 };
 
 export const viewport: Viewport = {

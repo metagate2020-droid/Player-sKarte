@@ -5,7 +5,7 @@ import { requireEnv } from "./env";
 export const SESSION_COOKIE = "pk_session";
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 14; // 14日
 
-export type Role = "player" | "staff" | "coach";
+export type Role = "player" | "staff";
 export type SessionPayload = { uid: number; role: Role; exp: number };
 
 function sign(data: string): string {

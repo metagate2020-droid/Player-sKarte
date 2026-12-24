@@ -14,7 +14,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
       <h1>測定項目管理（フィジカル）</h1>
       <Flash msg={sp.msg} error={sp.error} />
       <p className="muted">
-        項目は削除せず「無効化」します。無効化した項目は入力画面とランキングに表示されなくなりますが、過去の記録は残ります。
+        ここで設定した項目は、全利用者に共通で使われます。項目は削除せず「無効化」します。無効化した項目は入力画面と自己ベスト画面に表示されなくなりますが、過去の記録は残ります。
       </p>
 
       <div className="table-wrap">
@@ -25,7 +25,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
               <th>項目名</th>
               <th>単位</th>
               <th>良い方向</th>
-              <th>ランキング</th>
+              <th>自己ベスト</th>
               <th>状態</th>
               <th>操作</th>
             </tr>
@@ -37,10 +37,10 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
                   <input form={`it${i.id}`} className="compact" name="sort_order" inputMode="numeric" defaultValue={i.sort_order} style={{ width: 60 }} aria-label="表示順" />
                 </td>
                 <td>
-                  <input form={`it${i.id}`} className="compact" name="name" defaultValue={i.name} style={{ minWidth: 220 }} aria-label="項目名" required />
+                  <input form={`it${i.id}`} type="text" className="compact" name="name" defaultValue={i.name} style={{ minWidth: 220 }} aria-label="項目名" required />
                 </td>
                 <td>
-                  <input form={`it${i.id}`} className="compact" name="unit" defaultValue={i.unit} style={{ width: 70 }} aria-label="単位" required />
+                  <input form={`it${i.id}`} type="text" className="compact" name="unit" defaultValue={i.unit} style={{ width: 70 }} aria-label="単位" required />
                 </td>
                 <td>
                   <select form={`it${i.id}`} className="compact" name="higher_is_better" defaultValue={i.higher_is_better ? "1" : "0"} aria-label="良い方向">
@@ -49,7 +49,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
                   </select>
                 </td>
                 <td>
-                  <select form={`it${i.id}`} className="compact" name="is_ranked" defaultValue={i.is_ranked ? "1" : "0"} aria-label="ランキング対象">
+                  <select form={`it${i.id}`} className="compact" name="is_ranked" defaultValue={i.is_ranked ? "1" : "0"} aria-label="自己ベスト対象">
                     <option value="1">対象</option>
                     <option value="0">対象外</option>
                   </select>
@@ -95,7 +95,7 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
             </select>
           </div>
           <div className="field">
-            <label htmlFor="is_ranked">ランキング</label>
+            <label htmlFor="is_ranked">自己ベスト</label>
             <select id="is_ranked" name="is_ranked" defaultValue="1">
               <option value="1">対象にする</option>
               <option value="0">対象にしない</option>

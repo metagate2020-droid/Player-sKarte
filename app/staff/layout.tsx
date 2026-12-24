@@ -3,12 +3,9 @@ import { Header } from "@/components/Header";
 import { Nav } from "@/components/Nav";
 
 const LINKS = [
-  { href: "/staff", label: "選手一覧" },
-  { href: "/staff/physical", label: "フィジカル入力" },
-  { href: "/staff/rapsodo", label: "ラプソード入力" },
-  { href: "/staff/ranking", label: "ランキング" },
+  { href: "/staff", label: "利用者一覧" },
   { href: "/staff/items", label: "測定項目管理" },
-  { href: "/staff/members", label: "メンバー管理" },
+  { href: "/staff/members", label: "利用者管理" },
 ];
 
 export default async function StaffLayout({ children }: { children: React.ReactNode }) {
