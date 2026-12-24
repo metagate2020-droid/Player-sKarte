@@ -61,7 +61,7 @@ export const SPLIT_HOWTO =
 
 export const MOBILITY_INTERVAL_DAYS = 14;
 
-/** ラプソードの項目（ランキング対象は ranked: true） */
+/** ラプソードの項目（自己ベスト対象は ranked: true） */
 export const PITCHING_FIELDS = [
   { key: "velocity", label: "球速", unit: "km/h", required: true, ranked: true },
   { key: "spin_rate", label: "回転数", unit: "rpm", required: false, ranked: true },
@@ -75,3 +75,10 @@ export const BATTING_FIELDS = [
   { key: "launch_angle", label: "打球角度", unit: "度", required: false, ranked: false },
   { key: "distance", label: "飛距離", unit: "m", required: false, ranked: true },
 ] as const;
+
+export type AgeGroup = "adult" | "minor";
+
+export const AGE_GROUP_LABEL: Record<AgeGroup, string> = {
+  adult: "18歳以上",
+  minor: "18歳未満",
+};

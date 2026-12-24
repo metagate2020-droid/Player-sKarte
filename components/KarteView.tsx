@@ -5,7 +5,6 @@ import {
   listItems,
   mealRecords,
   mobilityRecords,
-  physicalRanksFor,
   physicalRecords,
   pitchingRecords,
 } from "@/lib/data";
@@ -13,11 +12,12 @@ import { BATTING_FIELDS, FATIGUE_LABEL, MOBILITY_BOOL_ITEMS, PITCHING_FIELDS } f
 import { fullDate } from "@/lib/date";
 import { fmt, pfcRatio, withUnit } from "@/lib/format";
 import { withQuery } from "@/lib/form";
+import { summarizeBest } from "@/lib/best";
 import { LineChart } from "./LineChart";
 import { KarteTabs } from "./KarteTabs";
 import { MobilityCompare } from "./MobilityCompare";
-import { deleteOwnRecord } from "@/actions/player";
-import { deleteStaffRecord, updateBatting, updatePhysical, updatePitching } from "@/actions/staff";
+import { ConfirmButton } from "./ConfirmButton";
+import { deleteOwnRecord, updateOwnRecord } from "@/actions/player";
 
 export const KARTE_TABS = [
   { key: "physical", label: "フィジカル" },
@@ -28,26 +28,28 @@ export const KARTE_TABS = [
   { key: "mobility", label: "可動域" },
 ] as const;
 
+/** player＝本人（修正・削除できる）、staff＝トレーナー（閲覧のみ） */
+type Mode = "player" | "staff";
+
 type Props = {
   userId: number;
   tab: string;
   itemParam?: string;
   basePath: string; // "/records" または "/staff/players/12"
-  mode: "player" | "staff";
+  mode: Mode;
 };
 
-/** 1選手分のカルテ（S14・S21で共通利用） */
+/** 1人分のカルテ（S14・S21で共通利用） */
 export async function KarteView({ userId, tab, itemParam, basePath, mode }: Props) {
   const current = KARTE_TABS.some((t) => t.key === tab) ? tab : "physical";
   const link = (key: string) => withQuery(basePath, { tab: key });
-  const returnTo = withQuery(basePath, { tab: current, item: itemParam });
 
   return (
     <div>
       <KarteTabs current={current} tabs={KARTE_TABS.map((t) => ({ ...t, href: link(t.key) }))} />
-      {current === "physical" && <PhysicalTab {...{ userId, itemParam, basePath, mode, returnTo }} />}
-      {current === "pitching" && <PitchingTab {...{ userId, mode, returnTo }} />}
-      {current === "batting" && <BattingTab {...{ userId, mode, returnTo }} />}
+      {current === "physical" && <PhysicalTab {...{ userId, itemParam, basePath, mode }} />}
+      {current === "pitching" && <PitchingTab {...{ userId, mode }} />}
+      {current === "batting" && <BattingTab {...{ userId, mode }} />}
       {current === "condition" && <ConditionTab {...{ userId, mode }} />}
       {current === "meal" && <MealTab {...{ userId, mode }} />}
       {current === "mobility" && <MobilityTab {...{ userId, mode }} />}
@@ -55,23 +57,15 @@ export async function KarteView({ userId, tab, itemParam, basePath, mode }: Prop
   );
 }
 
-function DeleteOwn({ kind, id }: { kind: string; id: number }) {
+function DeleteOwn({ kind, id, item }: { kind: string; id: number; item?: string }) {
   return (
     <form action={deleteOwnRecord}>
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="id" value={id} />
-      <button type="submit" className="btn danger small">削除</button>
-    </form>
-  );
-}
-
-function DeleteStaff({ kind, id, returnTo }: { kind: string; id: number; returnTo: string }) {
-  return (
-    <form action={deleteStaffRecord}>
-      <input type="hidden" name="kind" value={kind} />
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="returnTo" value={returnTo} />
-      <button type="submit" className="btn danger small">削除</button>
+      <input type="hidden" name="item" value={item ?? ""} />
+      <ConfirmButton message="この記録を削除しますか？ 削除すると元に戻せません。" className="btn danger small">
+        削除
+      </ConfirmButton>
     </form>
   );
 }
@@ -81,15 +75,13 @@ async function PhysicalTab({
   itemParam,
   basePath,
   mode,
-  returnTo,
 }: {
   userId: number;
   itemParam?: string;
   basePath: string;
-  mode: "player" | "staff";
-  returnTo: string;
+  mode: Mode;
 }) {
-  const [items, records, ranks] = await Promise.all([listItems(false), physicalRecords(userId), physicalRanksFor(userId)]);
+  const [items, records] = await Promise.all([listItems(false), physicalRecords(userId)]);
   const activeItems = items.filter((i) => i.is_active);
   const itemMap = new Map(items.map((i) => [i.id, i]));
   if (records.length === 0) return <p className="muted">フィジカル測定の記録はまだありません</p>;
@@ -103,8 +95,10 @@ async function PhysicalTab({
     .filter((i) => recorded.has(i.id))
     .map((i) => {
       const rs = records.filter((r) => r.item_id === i.id);
-      const best = i.higher_is_better ? Math.max(...rs.map((r) => r.value)) : Math.min(...rs.map((r) => r.value));
-      return { item: i, latest: rs[0], best, rank: ranks.get(i.id) };
+      const best = i.is_ranked
+        ? summarizeBest(rs.map((r) => ({ date: r.measured_on, value: r.value })), i.higher_is_better)
+        : null;
+      return { item: i, latest: rs[0], best: best?.best.value };
     });
 
   return (
@@ -118,7 +112,6 @@ async function PhysicalTab({
               <th className="num">最新</th>
               <th>測定日</th>
               <th className="num">自己ベスト</th>
-              <th className="num">チーム内順位</th>
             </tr>
           </thead>
           <tbody>
@@ -128,7 +121,6 @@ async function PhysicalTab({
                 <td className="num">{withUnit(s.latest.value, s.item.unit)}</td>
                 <td>{fullDate(s.latest.measured_on)}</td>
                 <td className="num">{withUnit(s.best, s.item.unit)}</td>
-                <td className="num">{s.rank ? `${s.rank.rank}位 / ${s.rank.total}人` : "-"}</td>
               </tr>
             ))}
           </tbody>
@@ -169,7 +161,7 @@ async function PhysicalTab({
               <th>測定日</th>
               <th>項目</th>
               <th className="num">値</th>
-              {mode === "staff" ? <th>操作</th> : null}
+              {mode === "player" ? <th>操作</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -182,27 +174,28 @@ async function PhysicalTab({
                     {item?.name ?? "-"}
                     {item && !item.is_active ? <span className="muted">（無効）</span> : null}
                   </td>
-                  {mode === "staff" ? (
+                  {mode === "player" ? (
                     <>
                       <td className="num">
-                        <form id={`pf${r.id}`} action={updatePhysical} className="with-unit">
+                        <form id={`pf${r.id}`} action={updateOwnRecord} className="with-unit">
+                          <input type="hidden" name="kind" value="physical" />
                           <input type="hidden" name="id" value={r.id} />
-                          <input type="hidden" name="returnTo" value={returnTo} />
+                          <input type="hidden" name="item" value={itemParam ?? ""} />
                           <input
                             className="compact"
                             name="value"
                             inputMode="decimal"
-                            defaultValue={fmt(r.value)}
-                            style={{ width: 100 }}
+                            defaultValue={r.value}
+                            style={{ width: 84 }}
                             aria-label="測定値"
                           />
                           <span>{item?.unit}</span>
                         </form>
                       </td>
                       <td>
-                        <div style={{ display: "flex", gap: 6 }}>
+                        <div className="row-actions">
                           <button type="submit" form={`pf${r.id}`} className="btn small">修正</button>
-                          <DeleteStaff kind="physical" id={r.id} returnTo={returnTo} />
+                          <DeleteOwn kind="physical" id={r.id} item={itemParam} />
                         </div>
                       </td>
                     </>
@@ -219,7 +212,7 @@ async function PhysicalTab({
   );
 }
 
-async function PitchingTab({ userId, mode, returnTo }: { userId: number; mode: "player" | "staff"; returnTo: string }) {
+async function PitchingTab({ userId, mode }: { userId: number; mode: Mode }) {
   const rows = await pitchingRecords(userId);
   if (rows.length === 0) return <p className="muted">ラプソード（投手）の記録はまだありません</p>;
   return (
@@ -233,7 +226,7 @@ async function PitchingTab({ userId, mode, returnTo }: { userId: number; mode: "
                 {f.label}（{f.unit}）
               </th>
             ))}
-            {mode === "staff" ? <th>操作</th> : null}
+            {mode === "player" ? <th>操作</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -241,14 +234,14 @@ async function PitchingTab({ userId, mode, returnTo }: { userId: number; mode: "
             <tr key={r.id}>
               <td>{fullDate(r.measured_on)}</td>
               {PITCHING_FIELDS.map((f) =>
-                mode === "staff" ? (
+                mode === "player" ? (
                   <td key={f.key} className="num">
                     <input
                       form={`pt${r.id}`}
                       className="compact"
                       name={f.key}
                       inputMode="decimal"
-                      defaultValue={r[f.key] === null ? "" : fmt(r[f.key])}
+                      defaultValue={r[f.key] ?? ""}
                       style={{ width: 80 }}
                       aria-label={f.label}
                     />
@@ -257,15 +250,15 @@ async function PitchingTab({ userId, mode, returnTo }: { userId: number; mode: "
                   <td key={f.key} className="num">{fmt(r[f.key])}</td>
                 ),
               )}
-              {mode === "staff" ? (
+              {mode === "player" ? (
                 <td>
-                  <div style={{ display: "flex", gap: 6 }}>
-                    <form id={`pt${r.id}`} action={updatePitching}>
+                  <div className="row-actions">
+                    <form id={`pt${r.id}`} action={updateOwnRecord}>
+                      <input type="hidden" name="kind" value="pitching" />
                       <input type="hidden" name="id" value={r.id} />
-                      <input type="hidden" name="returnTo" value={returnTo} />
                       <button type="submit" className="btn small">修正</button>
                     </form>
-                    <DeleteStaff kind="pitching" id={r.id} returnTo={returnTo} />
+                    <DeleteOwn kind="pitching" id={r.id} />
                   </div>
                 </td>
               ) : null}
@@ -277,7 +270,7 @@ async function PitchingTab({ userId, mode, returnTo }: { userId: number; mode: "
   );
 }
 
-async function BattingTab({ userId, mode, returnTo }: { userId: number; mode: "player" | "staff"; returnTo: string }) {
+async function BattingTab({ userId, mode }: { userId: number; mode: Mode }) {
   const rows = await battingRecords(userId);
   if (rows.length === 0) return <p className="muted">ラプソード（打者）の記録はまだありません</p>;
   return (
@@ -291,7 +284,7 @@ async function BattingTab({ userId, mode, returnTo }: { userId: number; mode: "p
                 {f.label}（{f.unit}）
               </th>
             ))}
-            {mode === "staff" ? <th>操作</th> : null}
+            {mode === "player" ? <th>操作</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -299,14 +292,14 @@ async function BattingTab({ userId, mode, returnTo }: { userId: number; mode: "p
             <tr key={r.id}>
               <td>{fullDate(r.measured_on)}</td>
               {BATTING_FIELDS.map((f) =>
-                mode === "staff" ? (
+                mode === "player" ? (
                   <td key={f.key} className="num">
                     <input
                       form={`bt${r.id}`}
                       className="compact"
                       name={f.key}
                       inputMode="decimal"
-                      defaultValue={r[f.key] === null ? "" : fmt(r[f.key])}
+                      defaultValue={r[f.key] ?? ""}
                       style={{ width: 80 }}
                       aria-label={f.label}
                     />
@@ -315,15 +308,15 @@ async function BattingTab({ userId, mode, returnTo }: { userId: number; mode: "p
                   <td key={f.key} className="num">{fmt(r[f.key])}</td>
                 ),
               )}
-              {mode === "staff" ? (
+              {mode === "player" ? (
                 <td>
-                  <div style={{ display: "flex", gap: 6 }}>
-                    <form id={`bt${r.id}`} action={updateBatting}>
+                  <div className="row-actions">
+                    <form id={`bt${r.id}`} action={updateOwnRecord}>
+                      <input type="hidden" name="kind" value="batting" />
                       <input type="hidden" name="id" value={r.id} />
-                      <input type="hidden" name="returnTo" value={returnTo} />
                       <button type="submit" className="btn small">修正</button>
                     </form>
-                    <DeleteStaff kind="batting" id={r.id} returnTo={returnTo} />
+                    <DeleteOwn kind="batting" id={r.id} />
                   </div>
                 </td>
               ) : null}
@@ -335,7 +328,7 @@ async function BattingTab({ userId, mode, returnTo }: { userId: number; mode: "p
   );
 }
 
-async function ConditionTab({ userId, mode }: { userId: number; mode: "player" | "staff" }) {
+async function ConditionTab({ userId, mode }: { userId: number; mode: Mode }) {
   const rows = await conditionRecords(userId);
   if (rows.length === 0) return <p className="muted">体調の記録はまだありません</p>;
   return (
@@ -382,7 +375,7 @@ async function ConditionTab({ userId, mode }: { userId: number; mode: "player" |
   );
 }
 
-async function MealTab({ userId, mode }: { userId: number; mode: "player" | "staff" }) {
+async function MealTab({ userId, mode }: { userId: number; mode: Mode }) {
   const rows = await mealRecords(userId);
   if (rows.length === 0) return <p className="muted">食事の記録はまだありません</p>;
   return (
@@ -430,7 +423,7 @@ async function MealTab({ userId, mode }: { userId: number; mode: "player" | "sta
   );
 }
 
-async function MobilityTab({ userId, mode }: { userId: number; mode: "player" | "staff" }) {
+async function MobilityTab({ userId, mode }: { userId: number; mode: Mode }) {
   const rows = await mobilityRecords(userId);
   if (rows.length === 0) return <p className="muted">可動域チェックの記録はまだありません</p>;
   const mark = (b: boolean) => (b ? "〇" : "×");

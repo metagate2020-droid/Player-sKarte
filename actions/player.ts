@@ -3,10 +3,10 @@
 import { redirect } from "next/navigation";
 import { q } from "@/lib/db";
 import { requirePlayer } from "@/lib/auth";
-import { PAIN_PARTS, MOBILITY_BOOL_ITEMS } from "@/lib/constants";
+import { BATTING_FIELDS, MOBILITY_BOOL_ITEMS, PAIN_PARTS, PITCHING_FIELDS } from "@/lib/constants";
 import { dateField, errorText, intId, InputError, numField, str, withQuery } from "@/lib/form";
 
-// 選手の入力は、必ずセッションのユーザーID（自分）で保存する
+// 記録の保存・修正・削除は、必ずセッションのユーザーID（自分）のデータに限定する
 
 export async function saveCondition(fd: FormData) {
   const user = await requirePlayer();
@@ -86,23 +86,142 @@ export async function saveMobility(fd: FormData) {
   redirect(withQuery("/mobility", err ? { date, error: err } : { msg: "saved" }));
 }
 
-const OWN_TABLES: Record<string, string> = {
-  condition: "daily_conditions",
-  meal: "meal_records",
-  mobility: "mobility_checks",
-};
+// ---------- S16 フィジカル ----------
+export async function savePhysical(fd: FormData) {
+  const user = await requirePlayer();
+  let date = str(fd, "date");
+  let err: string | null = null;
+  try {
+    date = dateField(fd);
+    const items = await q<{ id: number; name: string }>("SELECT id, name FROM measurement_items WHERE is_active = TRUE");
+    const ids: number[] = [];
+    const values: number[] = [];
+    for (const item of items) {
+      const value = numField(fd, `v_${item.id}`, { label: item.name, required: false });
+      if (value === null) continue; // 空欄は保存しない
+      ids.push(item.id);
+      values.push(value);
+    }
+    if (ids.length === 0) throw new InputError("値が1つも入力されていません");
+    await q(
+      `INSERT INTO physical_records (user_id, item_id, measured_on, value, recorded_by)
+       SELECT $3, t.item_id, $4, t.val, $3 FROM unnest($1::int[], $2::numeric[]) AS t(item_id, val)
+       ON CONFLICT (user_id, item_id, measured_on) DO UPDATE SET value = EXCLUDED.value,
+         recorded_by = EXCLUDED.recorded_by, updated_at = NOW()`,
+      [ids, values, user.id, date],
+    );
+  } catch (e) {
+    err = errorText(e);
+  }
+  redirect(withQuery("/physical", { date, ...(err ? { error: err } : { msg: "saved" }) }));
+}
 
-/** 自分で入力した体調・食事・可動域の記録を削除する */
+// ---------- S17 ラプソード ----------
+function rapsodoValues(fd: FormData, fields: readonly { key: string; label: string; required: boolean }[]) {
+  return fields.map((f) =>
+    f.required ? numField(fd, f.key, { label: f.label }) : numField(fd, f.key, { label: f.label, required: false }),
+  );
+}
+
+export async function saveRapsodo(fd: FormData) {
+  const user = await requirePlayer();
+  let date = str(fd, "date");
+  const type = str(fd, "type") === "bat" ? "bat" : "pitch";
+  let err: string | null = null;
+  try {
+    date = dateField(fd);
+    if (type === "pitch") {
+      await q(
+        `INSERT INTO pitching_records (user_id, recorded_by, measured_on, velocity, spin_rate, spin_efficiency,
+           vertical_break, horizontal_break) VALUES ($1, $1, $2, $3, $4, $5, $6, $7)`,
+        [user.id, date, ...rapsodoValues(fd, PITCHING_FIELDS)],
+      );
+    } else {
+      await q(
+        `INSERT INTO batting_records (user_id, recorded_by, measured_on, exit_velocity, launch_angle, distance)
+         VALUES ($1, $1, $2, $3, $4, $5)`,
+        [user.id, date, ...rapsodoValues(fd, BATTING_FIELDS)],
+      );
+    }
+  } catch (e) {
+    err = errorText(e);
+  }
+  redirect(withQuery("/rapsodo", { date, type, ...(err ? { error: err } : { msg: "saved" }) }));
+}
+
+// ---------- S14 自分の記録の修正・削除 ----------
+function backToRecords(fd: FormData, tab: string, result: { error: string } | { msg: string }): never {
+  const item = Number(str(fd, "item"));
+  redirect(withQuery("/records", { tab, item: Number.isInteger(item) && item > 0 ? item : undefined, ...result }));
+}
+
+/** 対象の記録がない（または他の人の記録の）場合はエラーにする */
+function assertFound(rows: unknown[]) {
+  if (rows.length === 0) throw new InputError("記録が見つかりません");
+}
+
+export async function updateOwnRecord(fd: FormData) {
+  const user = await requirePlayer();
+  const kind = str(fd, "kind");
+  let err: string | null = null;
+  try {
+    const id = intId(fd.get("id"));
+    if (kind === "physical") {
+      assertFound(
+        await q(
+          `UPDATE physical_records SET value = $3, recorded_by = $2, updated_at = NOW()
+           WHERE id = $1 AND user_id = $2 RETURNING id`,
+          [id, user.id, numField(fd, "value", { label: "測定値" })],
+        ),
+      );
+    } else if (kind === "pitching") {
+      assertFound(
+        await q(
+          `UPDATE pitching_records SET velocity = $3, spin_rate = $4, spin_efficiency = $5, vertical_break = $6,
+             horizontal_break = $7, recorded_by = $2, updated_at = NOW()
+           WHERE id = $1 AND user_id = $2 RETURNING id`,
+          [id, user.id, ...rapsodoValues(fd, PITCHING_FIELDS)],
+        ),
+      );
+    } else if (kind === "batting") {
+      assertFound(
+        await q(
+          `UPDATE batting_records SET exit_velocity = $3, launch_angle = $4, distance = $5, recorded_by = $2,
+             updated_at = NOW()
+           WHERE id = $1 AND user_id = $2 RETURNING id`,
+          [id, user.id, ...rapsodoValues(fd, BATTING_FIELDS)],
+        ),
+      );
+    } else {
+      throw new InputError("修正できない記録です");
+    }
+  } catch (e) {
+    err = errorText(e);
+  }
+  backToRecords(fd, kind, err ? { error: err } : { msg: "saved" });
+}
+
+const OWN_TABLES = new Map([
+  ["physical", "physical_records"],
+  ["pitching", "pitching_records"],
+  ["batting", "batting_records"],
+  ["condition", "daily_conditions"],
+  ["meal", "meal_records"],
+  ["mobility", "mobility_checks"],
+]);
+
 export async function deleteOwnRecord(fd: FormData) {
   const user = await requirePlayer();
   const kind = str(fd, "kind");
-  const table = OWN_TABLES[kind];
   let err: string | null = null;
   try {
+    const table = OWN_TABLES.get(kind);
     if (!table) throw new InputError("削除できない記録です");
-    await q(`DELETE FROM ${table} WHERE id = $1 AND user_id = $2`, [intId(fd.get("id")), user.id]);
+    assertFound(
+      await q(`DELETE FROM ${table} WHERE id = $1 AND user_id = $2 RETURNING id`, [intId(fd.get("id")), user.id]),
+    );
   } catch (e) {
     err = errorText(e).replace("保存", "削除");
   }
-  redirect(withQuery("/records", { tab: kind, ...(err ? { error: err } : { msg: "deleted" }) }));
+  backToRecords(fd, kind, err ? { error: err } : { msg: "deleted" });
 }

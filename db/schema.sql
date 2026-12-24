@@ -1,6 +1,6 @@
 -- プレイヤーカルテ テーブル作成SQL
 -- Neon の SQL Editor に全文を貼り付けて「Run」を押してください。
--- 何度実行してもエラーにはなりません。
+-- 何度実行してもエラーにはなりません。前の版のデータベースにそのまま実行しても、記録は消えません。
 
 CREATE TABLE IF NOT EXISTS users (
   id          SERIAL PRIMARY KEY,
@@ -11,12 +11,16 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 個人利用版で追加した列（adult＝18歳以上 / minor＝18歳未満、保護者の同意を確認した日）
+ALTER TABLE users ADD COLUMN IF NOT EXISTS age_group TEXT CHECK (age_group IN ('adult', 'minor'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS guardian_consented_on DATE;
+
 CREATE TABLE IF NOT EXISTS measurement_items (
   id                SERIAL PRIMARY KEY,
   name              TEXT NOT NULL,
   unit              TEXT NOT NULL,
   higher_is_better  BOOLEAN NOT NULL DEFAULT TRUE,
-  is_ranked         BOOLEAN NOT NULL DEFAULT TRUE,
+  is_ranked         BOOLEAN NOT NULL DEFAULT TRUE, -- 自己ベスト対象か
   sort_order        INTEGER NOT NULL DEFAULT 0,
   is_active         BOOLEAN NOT NULL DEFAULT TRUE,
   user_id           INTEGER NOT NULL REFERENCES users(id),

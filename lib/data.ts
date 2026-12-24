@@ -1,10 +1,13 @@
 import "server-only";
 import { q } from "./db";
 import { BATTING_FIELDS, PITCHING_FIELDS } from "./constants";
+import { CAN_LOGIN_SQL } from "./auth";
+import type { AgeGroup } from "./constants";
 import type { Role } from "./session";
 
 // ---------- 型 ----------
 export type UserRow = { id: number; name: string; role: Role; is_active: boolean };
+export type MemberRow = UserRow & { age_group: AgeGroup | null; guardian_consented_on: string | null };
 export type Item = {
   id: number;
   name: string;
@@ -60,21 +63,16 @@ export type MobilityRow = {
 };
 
 // ---------- ユーザー ----------
-export async function listActiveUsers(): Promise<UserRow[]> {
-  return q<UserRow>(
-    "SELECT id, name, role, is_active FROM users WHERE is_active = TRUE ORDER BY name, id",
-  );
+/** ログイン画面に表示するユーザー（ログインできる人だけ） */
+export async function listLoginUsers(): Promise<UserRow[]> {
+  return q<UserRow>(`SELECT id, name, role, is_active FROM users WHERE ${CAN_LOGIN_SQL} ORDER BY name, id`);
 }
 
-export async function listAllUsers(): Promise<UserRow[]> {
-  return q<UserRow>(
-    "SELECT id, name, role, is_active FROM users ORDER BY is_active DESC, (role = 'player'), name, id",
-  );
-}
-
-export async function listActivePlayers(): Promise<UserRow[]> {
-  return q<UserRow>(
-    "SELECT id, name, role, is_active FROM users WHERE is_active = TRUE AND role = 'player' ORDER BY name, id",
+export async function listMembers(): Promise<MemberRow[]> {
+  return q<MemberRow>(
+    `SELECT id, name, role, is_active, age_group,
+       to_char(guardian_consented_on, 'YYYY-MM-DD') AS guardian_consented_on
+     FROM users WHERE role IN ('player', 'staff') ORDER BY is_active DESC, (role = 'player'), name, id`,
   );
 }
 
@@ -95,7 +93,7 @@ export async function listItems(activeOnly = true): Promise<Item[]> {
   );
 }
 
-// ---------- 記録（1選手分） ----------
+// ---------- 記録（1人分） ----------
 export async function physicalRecords(userId: number): Promise<PhysicalRow[]> {
   return q<PhysicalRow>(
     `SELECT id, item_id, to_char(measured_on, 'YYYY-MM-DD') AS measured_on, value::float8 AS value
@@ -168,94 +166,7 @@ export async function mobilityRecords(userId: number, limit = 30): Promise<Mobil
   );
 }
 
-// ---------- ランキング ----------
-export type RankingKey = string; // "item:3" / "pitch:velocity" / "bat:distance"
-export type RankingOption = { key: RankingKey; label: string; unit: string; group: string };
-export type RankingRow = { user_id: number; name: string; best: number; rank: number };
-
-export async function rankingOptions(): Promise<RankingOption[]> {
-  const items = (await listItems()).filter((i) => i.is_ranked);
-  return [
-    ...items.map((i) => ({ key: `item:${i.id}`, label: i.name, unit: i.unit, group: "フィジカル" })),
-    ...PITCHING_FIELDS.filter((f) => f.ranked).map((f) => ({
-      key: `pitch:${f.key}`,
-      label: f.label,
-      unit: f.unit,
-      group: "ラプソード投手",
-    })),
-    ...BATTING_FIELDS.filter((f) => f.ranked).map((f) => ({
-      key: `bat:${f.key}`,
-      label: f.label,
-      unit: f.unit,
-      group: "ラプソード打者",
-    })),
-  ];
-}
-
-/** 自己ベストでのチーム内ランキング（有効な選手のみ） */
-export async function ranking(key: RankingKey): Promise<RankingRow[]> {
-  const [kind, id] = key.split(":");
-  if (kind === "item") {
-    const itemId = Number(id);
-    if (!Number.isInteger(itemId)) return [];
-    const items = await q<Item>(`SELECT ${ITEM_COLS} FROM measurement_items WHERE id = $1`, [itemId]);
-    const item = items[0];
-    if (!item || !item.is_active || !item.is_ranked) return [];
-    const agg = item.higher_is_better ? "MAX" : "MIN";
-    const order = item.higher_is_better ? "DESC" : "ASC";
-    return q<RankingRow>(
-      `WITH best AS (
-         SELECT r.user_id, ${agg}(r.value)::float8 AS best
-         FROM physical_records r JOIN users u ON u.id = r.user_id
-         WHERE r.item_id = $1 AND u.is_active = TRUE AND u.role = 'player'
-         GROUP BY r.user_id)
-       SELECT b.user_id, u.name, b.best, (RANK() OVER (ORDER BY b.best ${order}))::int AS rank
-       FROM best b JOIN users u ON u.id = b.user_id
-       ORDER BY rank, u.name`,
-      [itemId],
-    );
-  }
-  // ラプソードは列名をホワイトリストで確認してからSQLに埋め込む
-  const table = kind === "pitch" ? "pitching_records" : kind === "bat" ? "batting_records" : null;
-  const fields = kind === "pitch" ? PITCHING_FIELDS : BATTING_FIELDS;
-  const field = fields.find((f) => f.key === id && f.ranked);
-  if (!table || !field) return [];
-  return q<RankingRow>(
-    `WITH best AS (
-       SELECT r.user_id, MAX(r.${field.key})::float8 AS best
-       FROM ${table} r JOIN users u ON u.id = r.user_id
-       WHERE r.${field.key} IS NOT NULL AND u.is_active = TRUE AND u.role = 'player'
-       GROUP BY r.user_id)
-     SELECT b.user_id, u.name, b.best, (RANK() OVER (ORDER BY b.best DESC))::int AS rank
-     FROM best b JOIN users u ON u.id = b.user_id
-     ORDER BY rank, u.name`,
-  );
-}
-
-/** 1選手のフィジカル各項目のチーム内順位 */
-export async function physicalRanksFor(userId: number): Promise<Map<number, { rank: number; total: number }>> {
-  const rows = await q<{ item_id: number; rank: number; total: number }>(
-    `WITH best AS (
-       SELECT r.item_id, r.user_id,
-         CASE WHEN i.higher_is_better THEN MAX(r.value) ELSE MIN(r.value) END AS best,
-         i.higher_is_better
-       FROM physical_records r
-       JOIN users u ON u.id = r.user_id
-       JOIN measurement_items i ON i.id = r.item_id
-       WHERE u.is_active = TRUE AND u.role = 'player' AND i.is_active = TRUE AND i.is_ranked = TRUE
-       GROUP BY r.item_id, r.user_id, i.higher_is_better),
-     ranked AS (
-       SELECT item_id, user_id,
-         (RANK() OVER (PARTITION BY item_id ORDER BY CASE WHEN higher_is_better THEN -best ELSE best END))::int AS rank,
-         (COUNT(*) OVER (PARTITION BY item_id))::int AS total
-       FROM best)
-     SELECT item_id, rank, total FROM ranked WHERE user_id = $1`,
-    [userId],
-  );
-  return new Map(rows.map((r) => [r.item_id, { rank: r.rank, total: r.total }]));
-}
-
-// ---------- スタッフ用ダッシュボード ----------
+// ---------- トレーナー用ダッシュボード ----------
 export type DashboardRow = {
   id: number;
   name: string;

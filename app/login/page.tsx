@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { login } from "@/actions/auth";
 import { getSessionUser, homePathFor } from "@/lib/auth";
-import { listActiveUsers } from "@/lib/data";
+import { listLoginUsers } from "@/lib/data";
 import { Flash } from "@/components/Flash";
 import { missingEnv } from "@/lib/env";
 
@@ -10,8 +10,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const me = await getSessionUser();
   if (me) redirect(homePathFor(me.role));
   const { error, u } = await searchParams;
-  const users = await listActiveUsers();
-  const staff = users.filter((x) => x.role !== "player");
+  const users = await listLoginUsers();
+  const staff = users.filter((x) => x.role === "staff");
   const players = users.filter((x) => x.role === "player");
 
   return (
@@ -21,7 +21,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <div className="logo">
             プレイヤー<span>カルテ</span>
           </div>
-          <div className="muted">四国学院大学 硬式野球部</div>
+          <div className="muted">野球選手のためのコンディション記録</div>
         </div>
         <p className="notice">テスト運用中：実際の体調・健康データは登録しないでください</p>
         <Flash error={error} />
@@ -32,18 +32,18 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               <option value="" disabled>
                 名前を選んでください
               </option>
-              {staff.length > 0 && (
-                <optgroup label="スタッフ">
-                  {staff.map((x) => (
+              {players.length > 0 && (
+                <optgroup label="利用者">
+                  {players.map((x) => (
                     <option key={x.id} value={x.id}>
                       {x.name}
                     </option>
                   ))}
                 </optgroup>
               )}
-              {players.length > 0 && (
-                <optgroup label="選手">
-                  {players.map((x) => (
+              {staff.length > 0 && (
+                <optgroup label="トレーナー">
+                  {staff.map((x) => (
                     <option key={x.id} value={x.id}>
                       {x.name}
                     </option>

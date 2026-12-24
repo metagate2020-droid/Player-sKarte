@@ -11,6 +11,7 @@ import {
 } from "@/lib/data";
 import { addDays, fullDate, todayJst } from "@/lib/date";
 import { BATTING_FIELDS, MOBILITY_INTERVAL_DAYS, PITCHING_FIELDS } from "@/lib/constants";
+import { summarizeBest } from "@/lib/best";
 import { fmt, withUnit } from "@/lib/format";
 
 export default async function HomePage() {
@@ -33,8 +34,10 @@ export default async function HomePage() {
     .map((i) => {
       const rs = physical.filter((r) => r.item_id === i.id);
       if (rs.length === 0) return null;
-      const vals = rs.map((r) => r.value);
-      return { item: i, latest: rs[0], best: i.higher_is_better ? Math.max(...vals) : Math.min(...vals) };
+      const summary = i.is_ranked
+        ? summarizeBest(rs.map((r) => ({ date: r.measured_on, value: r.value })), i.higher_is_better)
+        : null;
+      return { item: i, latest: rs[0], best: summary?.best.value };
     })
     .filter((x) => x !== null);
 
@@ -114,40 +117,46 @@ export default async function HomePage() {
       )}
 
       <h2>ラプソード（最新）</h2>
-      <div className="grid">
-        <div className="stat">
-          <div className="label">投手{pitching[0] ? `（${fullDate(pitching[0].measured_on)}）` : ""}</div>
+      {pitching.length === 0 && batting.length === 0 ? (
+        <p className="muted">まだ記録がありません（ラプソードを使う人だけ入力してください）</p>
+      ) : (
+        <div className="grid">
           {pitching[0] ? (
-            PITCHING_FIELDS.map((f) => (
-              <div key={f.key} className="small">
-                {f.label}：<strong>{fmt(pitching[0][f.key])}</strong> {pitching[0][f.key] !== null ? f.unit : ""}
+            <div className="stat">
+              <div className="label">
+                投手（{fullDate(pitching[0].measured_on)}）
               </div>
-            ))
-          ) : (
-            <div className="sub">記録なし</div>
-          )}
-        </div>
-        <div className="stat">
-          <div className="label">打者{batting[0] ? `（${fullDate(batting[0].measured_on)}）` : ""}</div>
+              {PITCHING_FIELDS.map((f) => (
+                <div key={f.key} className="small">
+                  {f.label}：<strong>{fmt(pitching[0][f.key])}</strong> {pitching[0][f.key] !== null ? f.unit : ""}
+                </div>
+              ))}
+            </div>
+          ) : null}
           {batting[0] ? (
-            BATTING_FIELDS.map((f) => (
-              <div key={f.key} className="small">
-                {f.label}：<strong>{fmt(batting[0][f.key])}</strong> {batting[0][f.key] !== null ? f.unit : ""}
+            <div className="stat">
+              <div className="label">
+                打者（{fullDate(batting[0].measured_on)}）
               </div>
-            ))
-          ) : (
-            <div className="sub">記録なし</div>
-          )}
+              {BATTING_FIELDS.map((f) => (
+                <div key={f.key} className="small">
+                  {f.label}：<strong>{fmt(batting[0][f.key])}</strong> {batting[0][f.key] !== null ? f.unit : ""}
+                </div>
+              ))}
+            </div>
+          ) : null}
         </div>
-      </div>
+      )}
 
       <h2>メニュー</h2>
       <div className="menu-grid">
         <Link href="/condition">体調入力</Link>
         <Link href="/meal">食事入力</Link>
         <Link href="/mobility">可動域チェック</Link>
+        <Link href="/physical">フィジカル入力</Link>
+        <Link href="/rapsodo">ラプソード入力</Link>
         <Link href="/records">自分の記録</Link>
-        <Link href="/ranking">ランキング</Link>
+        <Link href="/best">自己ベスト</Link>
       </div>
     </>
   );
